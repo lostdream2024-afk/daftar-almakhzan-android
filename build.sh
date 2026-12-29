@@ -8,7 +8,7 @@ APP_ID="com.ahmedtarek.daftaralmakhzan"
 node -v; npm -v; java -version 2>&1 | head -2
 
 npm init -y >/dev/null 2>&1
-npm i --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 sharp@0.33.5
+npm i --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/push-notifications@6 sharp@0.33.5
 
 mkdir -p www
 printf '%s' '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>دفتر المخزن</title></head><body style="background:#f7f4ec"></body></html>' > www/index.html
@@ -26,6 +26,41 @@ fs.writeFileSync("capacitor.config.json",JSON.stringify(c,null,2));
 '
 
 npx cap add android
+
+echo "== firebase push wiring =="
+cp google-services.json android/app/google-services.json
+cat > /tmp/patch-gradle.js <<'PATCHJS'
+const fs = require("fs");
+let root = fs.readFileSync("android/build.gradle", "utf8");
+if (!root.includes("com.google.gms:google-services")) {
+  root = root.replace(/dependencies\s*\{/, "dependencies {\n        classpath 'com.google.gms:google-services:4.4.2'");
+  fs.writeFileSync("android/build.gradle", root);
+  console.log("root build.gradle: google-services classpath added");
+} else {
+  console.log("root build.gradle: classpath already present");
+}
+let app = fs.readFileSync("android/app/build.gradle", "utf8");
+if (!app.includes("com.google.gms.google-services")) {
+  fs.writeFileSync("android/app/build.gradle", app + "\napply plugin: 'com.google.gms.google-services'\n");
+  console.log("app build.gradle: plugin applied");
+} else {
+  console.log("app build.gradle: plugin already applied");
+}
+const mf = "android/app/src/main/AndroidManifest.xml";
+let man = fs.readFileSync(mf, "utf8");
+if (!man.includes("POST_NOTIFICATIONS")) {
+  man = man.replace(
+    '<uses-permission android:name="android.permission.INTERNET" />',
+    '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'
+  );
+  fs.writeFileSync(mf, man);
+  console.log("manifest: POST_NOTIFICATIONS added");
+} else {
+  console.log("manifest: POST_NOTIFICATIONS present");
+}
+PATCHJS
+node /tmp/patch-gradle.js
+
 npx cap sync android
 
 echo "== icon =="
