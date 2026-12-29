@@ -1,0 +1,27 @@
+{
+  "project_info": {
+    "project_number": "251934063752",
+    "project_id": "daftar-almakhzan",
+    "storage_bucket": "daftar-almakhzan.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:251934063752:android:03648e0bb026aaa863f33d",
+        "android_client_info": {
+          "package_name": "com.ahmedtarek.daftaralmakhzan"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        { "current_key": "AIzaSyBPBFMhZaWU8igly_2BrURMet6VXOTPLJU" }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
