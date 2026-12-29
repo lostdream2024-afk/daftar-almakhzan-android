@@ -70,15 +70,34 @@ cd ..
 
 APK=android/app/build/outputs/apk/debug/app-debug.apk
 ls -l "$APK"
+SIZE=$(stat -c%s "$APK")
+
+BADGING=""
 BT=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/* 2>/dev/null | sort -V | tail -1 || true)
 if [ -n "${BT:-}" ] && [ -x "$BT/aapt2" ]; then
   echo "== badging =="
-  "$BT/aapt2" dump badging "$APK" | head -8
+  BADGING=$("$BT/aapt2" dump badging "$APK" | head -8 || true)
+  echo "$BADGING"
 fi
 
 echo "== release =="
 TAG="v1.0-${GITHUB_RUN_NUMBER:-1}"
-gh release create "$TAG" "$APK" \
-  --title "دفتر المخزن $TAG" \
-  --notes "APK موقّع بمفتاح debug — يثبّت مباشرة على أندرويد. WebView حول الموقع الحي $SITE_URL" \
-  --latest || echo "release step failed"
+NOTES=$(printf 'APK موقّع بمفتاح debug — يثبّت مباشرة على أندرويد.\n\nWebView حول الموقع الحي: %s\n\nالحجم: %s بايت\n\n%s' "$SITE_URL" "$SIZE" "$BADGING")
+jq -n --arg tag "$TAG" --arg name "دفتر المخزن $TAG" --arg body "$NOTES" \
+  '{tag_name:$tag,name:$name,body:$body,draft:false,prerelease:false}' > /tmp/release.json
+RESP=$(curl -sS -X POST \
+  -H "Authorization: Bearer ${GH_TOKEN}" \
+  -H "Accept: application/vnd.github+json" \
+  "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases" \
+  -d @/tmp/release.json || true)
+echo "$RESP" | head -c 400
+UPLOAD=$(echo "$RESP" | jq -r '.upload_url // empty' | sed 's/{.*$//')
+if [ -n "$UPLOAD" ]; then
+  curl -sS -X POST \
+    -H "Authorization: Bearer ${GH_TOKEN}" \
+    -H "Content-Type: application/vnd.android.package-archive" \
+    --data-binary @"$APK" \
+    "${UPLOAD}?name=daftar-almakhzan-debug.apk" | head -c 300
+else
+  echo "release upload_url missing"
+fi
