@@ -61,6 +61,38 @@ if (!man.includes("POST_NOTIFICATIONS")) {
 PATCHJS
 node /tmp/patch-gradle.js
 
+echo "== release signing =="
+if [ -n "${KEYSTORE_BASE64:-}" ]; then
+  printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
+  cat >> android/app/build.gradle <<'SIGNGRADLE'
+
+// توقيع نسخة الإصدار + رقم الإصدار (بيتضاف من سكربت البناء)
+android {
+    signingConfigs {
+        release {
+            storeFile file("release.keystore")
+            storePassword System.getenv("KEYSTORE_PASSWORD")
+            keyAlias "daftar"
+            keyPassword System.getenv("KEYSTORE_PASSWORD")
+        }
+    }
+    defaultConfig {
+        versionCode 2
+        versionName "1.1"
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+}
+SIGNGRADLE
+  echo "signing config appended"
+else
+  echo "KEYSTORE_BASE64 not set - building unsigned release"
+fi
+
 npx cap sync android
 
 echo "== icon =="
@@ -100,10 +132,10 @@ fi
 echo "== build =="
 cd android
 chmod +x gradlew
-./gradlew assembleDebug --no-daemon --stacktrace
+./gradlew assembleRelease --no-daemon --stacktrace
 cd ..
 
-APK=android/app/build/outputs/apk/debug/app-debug.apk
+APK=android/app/build/outputs/apk/release/app-release.apk
 ls -l "$APK"
 SIZE=$(stat -c%s "$APK")
 
@@ -135,7 +167,7 @@ else
       -H "Authorization: Bearer ${GH_TOKEN}" \
       -H "Content-Type: application/vnd.android.package-archive" \
       --data-binary @"$APK" \
-      "${UPLOAD}?name=daftar-almakhzan-debug.apk" | head -c 300
+      "${UPLOAD}?name=daftar-almakhzan.apk" | head -c 300
   else
     echo "release upload_url missing"
   fi
